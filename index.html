@@ -1,0 +1,129 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta name="description" content="Interactive chaos game and fractal explorer: watch Sierpinski triangles and Barnsley ferns emerge from random noise." />
+    <title>Chaos Game: Fractals from Noise</title>
+  </head>
+  <body>
+    <div class="app">
+      <aside class="panel">
+        <header>
+          <h1>Chaos Game</h1>
+          <p class="subtitle">Fractals from random noise</p>
+        </header>
+
+        <section>
+          <h2>Shape</h2>
+          <div class="segmented" role="radiogroup" aria-label="Shape">
+            <label><input type="radio" name="shape" value="triangle" checked /><span>Triangle</span></label>
+            <label><input type="radio" name="shape" value="square" /><span>Square</span></label>
+            <label><input type="radio" name="shape" value="pentagon" /><span>Pentagon</span></label>
+            <label><input type="radio" name="shape" value="hexagon" /><span>Hexagon</span></label>
+            <label><input type="radio" name="shape" value="random" /><span>Random</span></label>
+            <label><input type="radio" name="shape" value="custom" /><span>Custom</span></label>
+            <label class="wide"><input type="radio" name="shape" value="fern" /><span>Barnsley fern</span></label>
+          </div>
+
+          <div id="random-controls" class="row" hidden>
+            <label for="random-count">Points</label>
+            <input id="random-count" type="number" min="2" max="12" value="5" />
+            <button id="reroll" type="button">New points</button>
+          </div>
+
+          <div id="custom-controls" class="row" hidden>
+            <button id="undo-point" type="button">Undo last</button>
+            <button id="clear-points" type="button">Clear</button>
+          </div>
+        </section>
+
+        <section id="rule-section">
+          <h2>Rule</h2>
+          <div class="field">
+            <label for="ratio">Jump distance <output id="ratio-value">0.500</output></label>
+            <input id="ratio" type="range" min="0.05" max="0.95" step="0.005" value="0.5" />
+            <div class="presets">
+              <button type="button" class="ratio-preset" data-ratio="0.5">1/2</button>
+              <button type="button" class="ratio-preset" data-ratio="0.618034">φ⁻¹</button>
+              <button type="button" class="ratio-preset" data-ratio="0.666667">2/3</button>
+              <button type="button" class="ratio-preset" data-ratio="0.75">3/4</button>
+            </div>
+          </div>
+          <div class="field">
+            <label for="rule">Vertex choice</label>
+            <select id="rule">
+              <option value="any">Any vertex</option>
+              <option value="no-repeat">Never the same twice</option>
+              <option value="no-neighbor">Never a neighbour of the last</option>
+            </select>
+          </div>
+        </section>
+
+        <section>
+          <h2>Rendering</h2>
+          <div class="field">
+            <label for="points">Total points</label>
+            <input id="points" type="number" min="1000" max="100000000" step="100000" value="2000000" />
+          </div>
+          <div class="field">
+            <label class="check"><input id="animate" type="checkbox" /> Animate drawing</label>
+            <label for="speed">Speed <output id="speed-value"></output></label>
+            <input id="speed" type="range" min="0" max="100" value="40" />
+          </div>
+          <div class="field">
+            <label for="style">Style</label>
+            <select id="style">
+              <option value="density">Density (log scale)</option>
+              <option value="dots">Dots (classic)</option>
+            </select>
+          </div>
+          <div class="field" id="gamma-field">
+            <label for="gamma">Gamma <output id="gamma-value">0.60</output></label>
+            <input id="gamma" type="range" min="0.2" max="1.5" step="0.01" value="0.6" />
+          </div>
+          <div class="row colors">
+            <label>Colour <input id="color" type="color" value="#ffb347" /></label>
+            <label>Background <input id="background" type="color" value="#0b0d12" /></label>
+          </div>
+          <label class="check"><input id="show-vertices" type="checkbox" checked /> Show fixed points</label>
+        </section>
+
+        <section class="actions">
+          <button id="pause" type="button">Pause</button>
+          <button id="redraw" type="button">Redraw</button>
+          <button id="fit-view" type="button">Reset view</button>
+          <button id="save" type="button" class="primary">Save PNG</button>
+        </section>
+
+        <details class="help">
+          <summary>How does this work?</summary>
+          <p>
+            Start at a random point. Pick one of the fixed points at random and jump a fixed fraction of the
+            way towards it. Draw a dot. Repeat. For a triangle and a jump distance of ½, the Sierpinski triangle
+            appears out of pure randomness.
+          </p>
+          <p>
+            The <strong>Barnsley fern</strong> uses a related idea: four affine maps chosen with fixed
+            probabilities (an iterated function system).
+          </p>
+          <p>
+            <strong>Scroll</strong> to zoom, <strong>drag</strong> to pan. In <strong>Custom</strong> mode,
+            <strong>click</strong> to place your own fixed points.
+          </p>
+        </details>
+
+        <footer>
+          <p id="status" class="status" aria-live="polite"></p>
+        </footer>
+      </aside>
+
+      <main id="stage" class="stage">
+        <canvas id="fractal"></canvas>
+        <canvas id="overlay"></canvas>
+        <p id="hint" class="hint" hidden>Click to place at least 2 fixed points</p>
+      </main>
+    </div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

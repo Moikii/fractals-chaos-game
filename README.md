@@ -4,31 +4,62 @@ An interactive, browser-based explorer for the **chaos game** and **iterated fun
 Start at a random point, jump a fixed fraction of the way towards a randomly chosen vertex, plot, and
 repeat. Out of pure randomness, structures like the Sierpinski triangle and the Barnsley fern appear.
 
-**Live demo:** https://moikii.github.io/fractals-chaos-game/
+### ▶ [Live demo](https://moikii.github.io/fractals-chaos-game/)
+
+![Gallery of fractals rendered with the app](docs/gallery.png)
 
 ## Features
 
-- Presets: triangle, square, pentagon, hexagon, random vertices, the Barnsley fern
-- **Custom mode:** click on the canvas to place your own fixed points
-- Adjustable jump distance and vertex-choice rules ("never the same vertex twice", "never a neighbour")
+- **Chaos game** on triangles, squares, pentagons, hexagons, random vertices, or **your own points** (click to place)
+- **Vertex rules** such as "never the same vertex twice" or "never a neighbour of the last one", which turn simple shapes into intricate patterns
+- **IFS fractals:** Barnsley fern, Heighway dragon, Lévy C curve, Koch curve, Sierpinski carpet, fractal tree, and an **editor** for designing your own affine maps
 - **Density rendering:** pixels are coloured by log(hit count), which shows far more structure than plain dots
-- Zoom towards the cursor (scroll) and pan (drag), using full float64 precision
-- Instant or animated drawing, up to 100 million points, without freezing the UI
-- Export as PNG
+- **Zoom & pan** (scroll / drag) with full float64 precision
+- **Shareable links:** the URL always encodes the current fractal, colours and view, e.g. [this dragon](https://moikii.github.io/fractals-chaos-game/?s=ifs&ifs=dragon&c=7fd6ff)
+- **Smooth at 100 million points:** iteration and rendering run in a Web Worker on an `OffscreenCanvas`, so the UI never blocks
+- Animated or instant drawing, PNG export
+
+![Screenshot of the app](docs/screenshot.png)
 
 ## How it works
 
+```
+ main thread                                   web worker
+┌───────────────────────────────┐   postMessage   ┌───────────────────────────────┐
+│ UI, settings, URL sync        │ ──────────────▶ │ RenderEngine                  │
+│ View (zoom / pan)             │  JobSpec: what  │  PointSystem.step() × N       │
+│ overlay (fixed points)        │  to draw, where │  → hit histogram (Uint32)     │
+│                               │ ◀────────────── │  → log tone mapping           │
+│                               │    progress     │  → OffscreenCanvas            │
+└───────────────────────────────┘                 └───────────────────────────────┘
+```
+
 | Module | Responsibility |
 | --- | --- |
-| `src/core/chaos.ts` | Chaos game iteration and vertex rules |
-| `src/core/ifs.ts` | Iterated function systems (random-iteration algorithm), Barnsley fern |
-| `src/core/rng.ts` | Seedable PRNG (Mulberry32) for reproducible runs |
+| `src/core/` | Pure maths, no DOM: chaos game, IFS, presets, seedable PRNG |
 | `src/render/view.ts` | World ↔ screen transform (zoom / pan) |
 | `src/render/density.ts` | Per-pixel hit histogram and tone mapping |
-| `src/main.ts` | UI wiring and the frame-budgeted render loop |
+| `src/render/engine.ts` | Frame-budgeted render loop; runs unchanged in a worker or on the main thread |
+| `src/render/client.ts` | Worker client, with a main-thread fallback when `OffscreenCanvas` is unavailable |
+| `src/state/` | Typed settings with validation, and URL encoding / decoding |
+| `src/ui/` | IFS map editor |
+| `src/main.ts` | Wires the UI to the renderer |
 
-The core is free of DOM dependencies and covered by unit tests. Among other things, the tests check
-that with ratio ½ no point ever lands in the Sierpinski triangle's central hole.
+Notes on a few design decisions:
+
+- **The chaos game is a special case of an IFS.** Jumping a fraction *r* towards vertex *v* is the affine map
+  *p ↦ (1 − r)·p + r·v*. Both share a minimal `PointSystem` interface (`step()`, `x`, `y`) that allocates
+  nothing per step, because it is called hundreds of millions of times.
+- **Zoom is a view transform.** Points are always generated in world coordinates, and only the mapping to
+  pixels changes. The original version moved the (integer) fixed points instead, which lost precision with every zoom step.
+- **Rendering is budgeted per frame.** The worker iterates for about 14 ms, presents the frame, and yields.
+  New jobs (from zooming, panning or changed settings) cancel the old one immediately.
+- **URL state is validated.** Malformed or out-of-range values from a link fall back to defaults instead of
+  breaking the app. Only non-default values are written, to keep links short.
+
+The core is covered by unit tests. Among other things, the tests check that no point ever lands in the
+Sierpinski triangle's (or carpet's) central hole, that zooming keeps the point under the cursor fixed, and
+that every setting survives a round trip through the URL.
 
 ## Development
 
@@ -51,4 +82,4 @@ This is a ground-up rewrite of an earlier C# / WinForms version of mine. Compare
 - uses floating-point coordinates (the original rounded every jump to integer pixels)
 - zooms via a view transform instead of moving the fixed points
 - draws incrementally instead of redrawing everything on each timer tick (which was O(n²))
-- adds density rendering, vertex rules, more presets, and a working PNG export
+- adds density rendering, vertex rules, IFS presets and an editor, shareable links, and a working PNG export

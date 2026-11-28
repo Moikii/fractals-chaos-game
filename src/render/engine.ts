@@ -3,7 +3,8 @@ import type { Vec2 } from '../core/geometry';
 import { Ifs, type AffineMap } from '../core/ifs';
 import { mulberry32 } from '../core/rng';
 import type { PointSystem } from '../core/system';
-import { DensityBuffer, accumulate, parseHexColor, renderToImage, type RenderStyle, type Rgb } from './density';
+import { DensityBuffer, accumulate, renderToImage, type RenderStyle, type ToneMap } from './density';
+import { buildRamp, packRgb, parseHexColor, type PaletteId } from './palette';
 import { View } from './view';
 
 // Everything in a job is plain data, so it can be posted to a worker unchanged.
@@ -22,6 +23,7 @@ export interface ViewSpec {
 
 export interface StyleSpec {
   style: RenderStyle;
+  palette: PaletteId;
   color: string;
   background: string;
   gamma: number;
@@ -52,6 +54,16 @@ export function createSystem(spec: SystemSpec, seed: number): PointSystem {
     : new Ifs({ maps: spec.maps }, rng);
 }
 
+export function toneMapFor(style: StyleSpec): ToneMap {
+  return {
+    style: style.style,
+    background: packRgb(parseHexColor(style.background)),
+    dot: packRgb(parseHexColor(style.color)),
+    ramp: buildRamp(style.palette, style.color, style.background),
+    gamma: style.gamma,
+  };
+}
+
 /** Iterations discarded before plotting, so the transient path to the attractor is not drawn. */
 const WARMUP_STEPS = 256;
 /** In instant mode, how long each frame may spend iterating before presenting. */
@@ -77,9 +89,7 @@ export class RenderEngine {
   private readonly view = new View();
   private buffer = new DensityBuffer(1, 1);
   private image: ImageData;
-  private foreground: Rgb;
-  private background: Rgb;
-  private style: StyleSpec;
+  private tone: ToneMap;
 
   private job: JobSpec | null = null;
   private system: PointSystem | null = null;
@@ -96,9 +106,7 @@ export class RenderEngine {
     if (!ctx) throw new Error('2D canvas context unavailable');
     this.ctx = ctx;
     this.image = ctx.createImageData(1, 1);
-    this.style = style;
-    this.foreground = parseHexColor(style.color);
-    this.background = parseHexColor(style.background);
+    this.tone = toneMapFor(style);
   }
 
   start(job: JobSpec): void {
@@ -119,9 +127,7 @@ export class RenderEngine {
   }
 
   setStyle(style: StyleSpec): void {
-    this.style = style;
-    this.foreground = parseHexColor(style.color);
-    this.background = parseHexColor(style.background);
+    this.tone = toneMapFor(style);
     this.present();
   }
 
@@ -209,12 +215,7 @@ export class RenderEngine {
   }
 
   private present(): void {
-    renderToImage(this.buffer, this.image, {
-      style: this.style.style,
-      foreground: this.foreground,
-      background: this.background,
-      gamma: this.style.gamma,
-    });
+    renderToImage(this.buffer, this.image, this.tone);
     this.ctx.putImageData(this.image, 0, 0);
   }
 

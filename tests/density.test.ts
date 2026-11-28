@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { PointSystem } from '../src/core/system';
-import { DensityBuffer, accumulate, packRgb, parseHexColor, renderToImage } from '../src/render/density';
+import { DensityBuffer, accumulate, renderToImage, type ToneMap } from '../src/render/density';
+import { buildRamp, packRgb } from '../src/render/palette';
 import { View } from '../src/render/view';
 
 /** A PointSystem that replays a fixed list of points. */
@@ -52,23 +53,16 @@ describe('accumulate', () => {
   });
 });
 
-describe('colours', () => {
-  it('parses hex colours', () => {
-    expect(parseHexColor('#ff8000')).toEqual({ r: 255, g: 128, b: 0 });
-    expect(parseHexColor('0a0B0c')).toEqual({ r: 10, g: 11, b: 12 });
-    expect(() => parseHexColor('#fff')).toThrow();
-  });
-
-  it('packs RGB as little-endian RGBA', () => {
-    const packed = packRgb({ r: 1, g: 2, b: 3 });
-    const bytes = new Uint8Array(new Uint32Array([packed]).buffer);
-    expect(Array.from(bytes)).toEqual([1, 2, 3, 255]);
-  });
-});
-
 describe('renderToImage', () => {
-  const fg = { r: 255, g: 255, b: 255 };
-  const bg = { r: 0, g: 0, b: 0 };
+  const white = packRgb({ r: 255, g: 255, b: 255 });
+  const black = packRgb({ r: 0, g: 0, b: 0 });
+  const tone = (style: ToneMap['style']): ToneMap => ({
+    style,
+    background: black,
+    dot: white,
+    ramp: buildRamp('solid', '#ffffff', '#000000'),
+    gamma: 1,
+  });
 
   function bufferWith(counts: number[]): DensityBuffer {
     const buf = new DensityBuffer(counts.length, 1);
@@ -79,17 +73,23 @@ describe('renderToImage', () => {
 
   it('dots style: any hit is full colour', () => {
     const img = fakeImage(3, 1);
-    renderToImage(bufferWith([0, 1, 50]), img, { style: 'dots', foreground: fg, background: bg, gamma: 1 });
+    renderToImage(bufferWith([0, 1, 50]), img, tone('dots'));
     expect(Array.from(img.data)).toEqual([0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255]);
   });
 
   it('density style: brightness increases with hit count, max is full colour', () => {
     const img = fakeImage(4, 1);
-    renderToImage(bufferWith([0, 1, 10, 100]), img, { style: 'density', foreground: fg, background: bg, gamma: 1 });
+    renderToImage(bufferWith([0, 1, 10, 100]), img, tone('density'));
     const red = [0, 1, 2, 3].map((i) => img.data[i * 4]!);
     expect(red[0]).toBe(0);
     expect(red[1]).toBeGreaterThan(0);
     expect(red[2]).toBeGreaterThan(red[1]!);
     expect(red[3]).toBe(255);
+  });
+
+  it('fills an empty buffer with the background', () => {
+    const img = fakeImage(2, 1);
+    renderToImage(bufferWith([0, 0]), img, tone('density'));
+    expect(Array.from(img.data)).toEqual([0, 0, 0, 255, 0, 0, 0, 255]);
   });
 });

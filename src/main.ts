@@ -7,6 +7,7 @@ import { randomVertices, regularPolygon } from './core/presets';
 import { mulberry32, randomSeed } from './core/rng';
 import { createRenderClient } from './render/client';
 import type { RenderStyle } from './render/density';
+import { PALETTES, paletteCss, type PaletteId } from './render/palette';
 import type { Progress, StyleSpec, SystemSpec } from './render/engine';
 import { View } from './render/view';
 import { LIMITS, clamp, cloneMaps, pointsPerFrame, type Shape } from './state/settings';
@@ -70,6 +71,9 @@ const ui = {
   speed: el<HTMLInputElement>('speed'),
   speedValue: el<HTMLOutputElement>('speed-value'),
   style: el<HTMLSelectElement>('style'),
+  paletteField: el<HTMLElement>('palette-field'),
+  palette: el<HTMLSelectElement>('palette'),
+  palettePreview: el<HTMLElement>('palette-preview'),
   gammaField: el<HTMLElement>('gamma-field'),
   gamma: el<HTMLInputElement>('gamma'),
   gammaValue: el<HTMLOutputElement>('gamma-value'),
@@ -97,7 +101,13 @@ const ifsEditor = new IfsEditor(ui.ifsEditor, {
 });
 
 function styleSpec(): StyleSpec {
-  return { style: settings.style, color: settings.color, background: settings.background, gamma: settings.gamma };
+  return {
+    style: settings.style,
+    palette: settings.palette,
+    color: settings.color,
+    background: settings.background,
+    gamma: settings.gamma,
+  };
 }
 
 const renderer = createRenderClient(canvas, styleSpec(), {
@@ -250,6 +260,7 @@ function syncForm(): void {
   ui.animate.checked = settings.animate;
   ui.speed.value = String(settings.speed);
   ui.style.value = settings.style;
+  ui.palette.value = settings.palette;
   ui.gamma.value = String(settings.gamma);
   ui.gammaValue.textContent = settings.gamma.toFixed(2);
   ui.color.value = settings.color;
@@ -275,7 +286,10 @@ function updateControls(): void {
 
   ui.speed.disabled = !settings.animate;
   ui.speedValue.textContent = `${numberFormat.format(pointsPerFrame(settings.speed))} / frame`;
-  ui.gammaField.hidden = settings.style !== 'density';
+  const density = settings.style === 'density';
+  ui.gammaField.hidden = !density;
+  ui.paletteField.hidden = !density;
+  ui.palettePreview.style.background = paletteCss(settings.palette, settings.color, settings.background);
   ui.showVertices.disabled = isIfs;
 
   ui.redraw.disabled = !hasSystem;
@@ -323,6 +337,7 @@ function clampInt(value: string, min: number, max: number, fallback: number): nu
 // ---------------------------------------------------------------- event wiring
 
 for (const preset of IFS_PRESETS) ui.ifsPreset.add(new Option(preset.name, preset.id));
+for (const palette of PALETTES) ui.palette.add(new Option(palette.name, palette.id));
 
 ui.shapeRadios.forEach((radio) =>
   radio.addEventListener('change', () => {
@@ -416,6 +431,11 @@ ui.style.addEventListener('change', () => {
   restyle();
 });
 
+ui.palette.addEventListener('change', () => {
+  settings.palette = ui.palette.value as PaletteId;
+  restyle();
+});
+
 ui.gamma.addEventListener('input', () => {
   settings.gamma = Number(ui.gamma.value);
   ui.gammaValue.textContent = settings.gamma.toFixed(2);
@@ -436,6 +456,7 @@ ui.background.addEventListener('input', () => {
 ui.showVertices.addEventListener('change', () => {
   settings.showVertices = ui.showVertices.checked;
   drawOverlay();
+  updateControls();
   scheduleUrlUpdate();
 });
 

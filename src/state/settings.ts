@@ -3,6 +3,7 @@ import type { Vec2 } from '../core/geometry';
 import type { AffineMap } from '../core/ifs';
 import { getIfsPreset, type IfsPresetId } from '../core/ifs-presets';
 import type { RenderStyle } from '../render/density';
+import type { PaletteId } from '../render/palette';
 
 export type Shape = 'triangle' | 'square' | 'pentagon' | 'hexagon' | 'random' | 'custom' | 'ifs';
 
@@ -35,6 +36,7 @@ export interface Settings {
   /** Slider position 0..100, mapped exponentially to points per frame. */
   speed: number;
   style: RenderStyle;
+  palette: PaletteId;
   gamma: number;
   color: string;
   background: string;
@@ -59,6 +61,7 @@ export function defaultSettings(): Settings {
     animate: false,
     speed: 40,
     style: 'density',
+    palette: 'solid',
     gamma: 0.6,
     color: '#ffb347',
     background: '#0b0d12',

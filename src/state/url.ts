@@ -1,6 +1,7 @@
 import type { Vec2 } from '../core/geometry';
 import type { AffineMap } from '../core/ifs';
 import { getIfsPreset } from '../core/ifs-presets';
+import { PALETTE_IDS } from '../render/palette';
 import {
   LIMITS,
   RENDER_STYLES,
@@ -69,6 +70,7 @@ export function encodeState(settings: Settings, view: ViewParams | null): string
     if (s.speed !== d.speed) q.set('speed', String(s.speed));
   }
   if (s.style !== d.style) q.set('style', s.style);
+  if (s.palette !== d.palette) q.set('pal', s.palette);
   if (s.gamma !== d.gamma) q.set('g', num(s.gamma, 3));
   if (s.color !== d.color) q.set('c', s.color.replace('#', ''));
   if (s.background !== d.background) q.set('bg', s.background.replace('#', ''));
@@ -142,6 +144,7 @@ export function decodeState(query: string): UrlState {
   s.animate = q.get('anim') === '1';
   s.speed = Math.round(parseNumber(q.get('speed'), LIMITS.speed.min, LIMITS.speed.max) ?? s.speed);
   s.style = parseEnum(q.get('style'), RENDER_STYLES) ?? s.style;
+  s.palette = parseEnum(q.get('pal'), PALETTE_IDS) ?? s.palette;
   s.gamma = parseNumber(q.get('g'), LIMITS.gamma.min, LIMITS.gamma.max) ?? s.gamma;
   s.color = parseColor(q.get('c')) ?? s.color;
   s.background = parseColor(q.get('bg')) ?? s.background;

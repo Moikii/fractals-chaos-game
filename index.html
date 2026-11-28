@@ -23,7 +23,20 @@
             <label><input type="radio" name="shape" value="hexagon" /><span>Hexagon</span></label>
             <label><input type="radio" name="shape" value="random" /><span>Random</span></label>
             <label><input type="radio" name="shape" value="custom" /><span>Custom</span></label>
-            <label class="wide"><input type="radio" name="shape" value="fern" /><span>Barnsley fern</span></label>
+            <label class="wide"><input type="radio" name="shape" value="ifs" /><span>IFS fractals (fern, dragon, …)</span></label>
+          </div>
+
+          <div id="ifs-controls" hidden>
+            <div class="field">
+              <label for="ifs-preset">Preset</label>
+              <select id="ifs-preset">
+                <option value="custom" hidden>Custom (edited)</option>
+              </select>
+            </div>
+            <details class="ifs-editor-details">
+              <summary>Edit maps</summary>
+              <div id="ifs-editor"></div>
+            </details>
           </div>
 
           <div id="random-controls" class="row" hidden>
@@ -93,7 +106,8 @@
           <button id="pause" type="button">Pause</button>
           <button id="redraw" type="button">Redraw</button>
           <button id="fit-view" type="button">Reset view</button>
-          <button id="save" type="button" class="primary">Save PNG</button>
+          <button id="copy-link" type="button">Copy link</button>
+          <button id="save" type="button" class="primary wide">Save PNG</button>
         </section>
 
         <details class="help">
@@ -104,12 +118,14 @@
             appears out of pure randomness.
           </p>
           <p>
-            The <strong>Barnsley fern</strong> uses a related idea: four affine maps chosen with fixed
-            probabilities (an iterated function system).
+            <strong>IFS fractals</strong> generalise this: instead of jumping towards a point, apply one of
+            several affine maps (scale, rotate, shear, move), each chosen with a fixed probability. The chaos
+            game is the special case of pure scaling towards each vertex. Open <em>Edit maps</em> to tweak one.
           </p>
           <p>
             <strong>Scroll</strong> to zoom, <strong>drag</strong> to pan. In <strong>Custom</strong> mode,
-            <strong>click</strong> to place your own fixed points.
+            <strong>click</strong> to place your own fixed points. The address bar always holds a link to exactly
+            what you see.
           </p>
         </details>
 

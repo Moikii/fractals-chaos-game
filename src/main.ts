@@ -1,55 +1,40 @@
 import './style.css';
-import { ChaosGame, type VertexRule } from './core/chaos';
+import type { VertexRule } from './core/chaos';
 import { boundsOf, type Bounds, type Vec2 } from './core/geometry';
-import { BARNSLEY_FERN, Ifs, estimateBounds } from './core/ifs';
+import { Ifs, estimateBounds, type AffineMap } from './core/ifs';
+import { IFS_PRESETS, getIfsPreset } from './core/ifs-presets';
 import { randomVertices, regularPolygon } from './core/presets';
 import { mulberry32, randomSeed } from './core/rng';
-import type { PointSystem } from './core/system';
-import { DensityBuffer, accumulate, parseHexColor, renderToImage, type RenderStyle } from './render/density';
+import { createRenderClient } from './render/client';
+import type { RenderStyle } from './render/density';
+import type { Progress, StyleSpec, SystemSpec } from './render/engine';
 import { View } from './render/view';
+import { LIMITS, clamp, cloneMaps, pointsPerFrame, type Shape } from './state/settings';
+import { decodeState, encodeState, type ViewParams } from './state/url';
+import { IfsEditor } from './ui/ifs-editor';
 
-type Shape = 'triangle' | 'square' | 'pentagon' | 'hexagon' | 'random' | 'custom' | 'fern';
-
-const MIN_POINTS = 1_000;
-const MAX_POINTS = 100_000_000;
-const MAX_CUSTOM_VERTICES = 32;
-/** Iterations discarded before plotting, so the transient path to the attractor is not drawn. */
-const WARMUP_STEPS = 256;
-/** In instant mode, how long each frame may spend iterating before yielding to the browser. */
-const FRAME_BUDGET_MS = 12;
-const BATCH_SIZE = 50_000;
 const DRAG_THRESHOLD_PX = 4;
+const URL_UPDATE_DELAY_MS = 300;
 const DEFAULT_BOUNDS: Bounds = { minX: -1, minY: -1, maxX: 1, maxY: 1 };
 
 // ---------------------------------------------------------------- state
 
-const settings = {
-  shape: 'triangle' as Shape,
-  randomCount: 5,
-  ratio: 0.5,
-  rule: 'any' as VertexRule,
-  totalPoints: 2_000_000,
-  animate: false,
-  /** Slider position 0..100, mapped exponentially to points per frame. */
-  speed: 40,
-  style: 'density' as RenderStyle,
-  gamma: 0.6,
-  color: '#ffb347',
-  background: '#0b0d12',
-  showVertices: true,
-};
-
-let randomVertexSeed = randomSeed();
-let customVertices: Vec2[] = [];
-let vertices: Vec2[] = [];
-let system: PointSystem | null = null;
-let drawn = 0;
-let paused = false;
-let rafId = 0;
-let message = '';
+const initial = decodeState(location.search.slice(1));
+const settings = initial.settings;
+/** View from the URL, applied once the canvas size is known. */
+let pendingView: ViewParams | null = initial.view;
+/** True once the user zoomed or panned; only then is the view written to the URL. */
+let viewCustomized = initial.view !== null;
 
 const view = new View();
-let buffer = new DensityBuffer(1, 1);
+let vertices: Vec2[] = [];
+let jobId = 0;
+let progress: Progress | null = null;
+let hasSystem = false;
+let systemError = '';
+let paused = false;
+let message = '';
+let messageTimer: number | undefined;
 
 // ---------------------------------------------------------------- DOM
 
@@ -62,9 +47,7 @@ function el<T extends HTMLElement>(id: string): T {
 const stage = el<HTMLElement>('stage');
 const canvas = el<HTMLCanvasElement>('fractal');
 const overlay = el<HTMLCanvasElement>('overlay');
-const ctx = canvas.getContext('2d')!;
 const overlayCtx = overlay.getContext('2d')!;
-let image = ctx.createImageData(1, 1);
 
 const ui = {
   shapeRadios: document.querySelectorAll<HTMLInputElement>('input[name="shape"]'),
@@ -74,6 +57,9 @@ const ui = {
   customControls: el<HTMLElement>('custom-controls'),
   undoPoint: el<HTMLButtonElement>('undo-point'),
   clearPoints: el<HTMLButtonElement>('clear-points'),
+  ifsControls: el<HTMLElement>('ifs-controls'),
+  ifsPreset: el<HTMLSelectElement>('ifs-preset'),
+  ifsEditor: el<HTMLElement>('ifs-editor'),
   ruleSection: el<HTMLElement>('rule-section'),
   ratio: el<HTMLInputElement>('ratio'),
   ratioValue: el<HTMLOutputElement>('ratio-value'),
@@ -93,17 +79,39 @@ const ui = {
   pause: el<HTMLButtonElement>('pause'),
   redraw: el<HTMLButtonElement>('redraw'),
   fitView: el<HTMLButtonElement>('fit-view'),
+  copyLink: el<HTMLButtonElement>('copy-link'),
   save: el<HTMLButtonElement>('save'),
   status: el<HTMLElement>('status'),
   hint: el<HTMLElement>('hint'),
 };
 
-// ---------------------------------------------------------------- fractal setup
+const ifsEditor = new IfsEditor(ui.ifsEditor, {
+  maxMaps: LIMITS.ifsMaps,
+  onChange(maps) {
+    settings.ifsMaps = maps;
+    settings.ifsPreset = 'custom';
+    ui.ifsPreset.value = 'custom';
+    fitView();
+    restart();
+  },
+});
 
-function pointsPerFrame(): number {
-  // 0 → 10, 100 → 100 000 points per frame
-  return Math.round(10 ** (1 + settings.speed / 25));
+function styleSpec(): StyleSpec {
+  return { style: settings.style, color: settings.color, background: settings.background, gamma: settings.gamma };
 }
+
+const renderer = createRenderClient(canvas, styleSpec(), {
+  onProgress(p) {
+    if (p.jobId !== jobId) return; // stale message from a job we already replaced
+    progress = p;
+    updateStatus();
+  },
+  onError(text) {
+    flash(`Render error: ${text}`);
+  },
+});
+
+// ---------------------------------------------------------------- fractal setup
 
 function verticesFor(shape: Shape): Vec2[] {
   switch (shape) {
@@ -116,93 +124,79 @@ function verticesFor(shape: Shape): Vec2[] {
     case 'hexagon':
       return regularPolygon(6);
     case 'random':
-      return randomVertices(settings.randomCount, mulberry32(randomVertexSeed));
+      return randomVertices(settings.randomCount, mulberry32(settings.randomSeed));
     case 'custom':
-      return customVertices;
-    case 'fern':
+      return settings.customVertices;
+    case 'ifs':
       return [];
   }
 }
 
-function createSystem(): PointSystem | null {
-  const rng = mulberry32(randomSeed());
-  if (settings.shape === 'fern') return new Ifs(BARNSLEY_FERN, rng);
+/** Validate the current IFS once per set of maps: does it converge, and where does it live? */
+let ifsCheck: { maps: AffineMap[]; bounds: Bounds | null; error: string } | null = null;
+
+function checkIfs(): { bounds: Bounds | null; error: string } {
+  if (ifsCheck?.maps === settings.ifsMaps) return ifsCheck;
+  let bounds: Bounds | null = null;
+  let error = '';
+  try {
+    const b = estimateBounds(new Ifs({ maps: settings.ifsMaps }, mulberry32(1)));
+    const finite = [b.minX, b.minY, b.maxX, b.maxY].every(Number.isFinite);
+    if (finite && b.maxX - b.minX < 1e6 && b.maxY - b.minY < 1e6) bounds = b;
+    else error = "These maps don't converge. Make them shrink (smaller a, b, c, d).";
+  } catch (err) {
+    error = err instanceof Error ? err.message : String(err);
+  }
+  ifsCheck = { maps: settings.ifsMaps, bounds, error };
+  return ifsCheck;
+}
+
+function buildSystemSpec(): SystemSpec | null {
+  systemError = '';
+  if (settings.shape === 'ifs') {
+    const { error } = checkIfs();
+    if (error) {
+      systemError = error;
+      return null;
+    }
+    return { kind: 'ifs', maps: settings.ifsMaps };
+  }
   if (vertices.length < 2) return null;
-  return new ChaosGame({ vertices, ratio: settings.ratio, rule: settings.rule }, rng);
+  return { kind: 'chaos', vertices, ratio: settings.ratio, rule: settings.rule };
 }
 
 function fitView(): void {
   let bounds: Bounds | null;
-  if (settings.shape === 'fern') {
-    bounds = estimateBounds(new Ifs(BARNSLEY_FERN, mulberry32(1)));
-  } else if (settings.shape === 'custom') {
-    bounds = customVertices.length >= 2 ? boundsOf(customVertices) : DEFAULT_BOUNDS;
-  } else {
-    bounds = boundsOf(verticesFor(settings.shape));
-  }
+  if (settings.shape === 'ifs') bounds = checkIfs().bounds;
+  else if (settings.shape === 'custom')
+    bounds = settings.customVertices.length >= 2 ? boundsOf(settings.customVertices) : null;
+  else bounds = boundsOf(verticesFor(settings.shape));
   view.fit(bounds ?? DEFAULT_BOUNDS, 0.06);
+  viewCustomized = false;
 }
 
-// ---------------------------------------------------------------- render loop
-
-/** Throw away the current image and start iterating from scratch. */
+/** Start a fresh render job from the current settings and view. */
 function restart(): void {
-  cancelAnimationFrame(rafId);
-  rafId = 0;
-  buffer.clear();
-  drawn = 0;
-  paused = false;
-
   vertices = verticesFor(settings.shape);
-  system = createSystem();
-  if (system) {
-    for (let i = 0; i < WARMUP_STEPS; i++) system.step();
-  }
+  const system = buildSystemSpec();
+  hasSystem = system !== null;
+  paused = false;
+  jobId++;
+  progress = { jobId, drawn: 0, total: settings.totalPoints, done: !system };
+
+  renderer.start({
+    id: jobId,
+    system,
+    seed: randomSeed(),
+    view: { cx: view.cx, cy: view.cy, scale: view.scale, width: view.width, height: view.height },
+    total: settings.totalPoints,
+    animate: settings.animate,
+    pointsPerFrame: pointsPerFrame(settings.speed),
+  });
 
   drawOverlay();
-  blit();
   updateControls();
-  if (system) rafId = requestAnimationFrame(frame);
-}
-
-function resume(): void {
-  if (!rafId && system && !paused && drawn < settings.totalPoints) {
-    rafId = requestAnimationFrame(frame);
-  }
-  updateControls();
-}
-
-function frame(): void {
-  rafId = 0;
-  if (!system || paused) return;
-
-  if (settings.animate) {
-    const n = Math.min(pointsPerFrame(), settings.totalPoints - drawn);
-    accumulate(system, view, buffer, n);
-    drawn += n;
-  } else {
-    const start = performance.now();
-    while (drawn < settings.totalPoints && performance.now() - start < FRAME_BUDGET_MS) {
-      const n = Math.min(BATCH_SIZE, settings.totalPoints - drawn);
-      accumulate(system, view, buffer, n);
-      drawn += n;
-    }
-  }
-
-  blit();
-  if (drawn < settings.totalPoints) rafId = requestAnimationFrame(frame);
-  updateControls();
-}
-
-/** Tone-map the hit counts onto the visible canvas. */
-function blit(): void {
-  renderToImage(buffer, image, {
-    style: settings.style,
-    foreground: parseHexColor(settings.color),
-    background: parseHexColor(settings.background),
-    gamma: settings.gamma,
-  });
-  ctx.putImageData(image, 0, 0);
+  scheduleUrlUpdate();
 }
 
 function drawOverlay(): void {
@@ -220,66 +214,115 @@ function drawOverlay(): void {
   }
 }
 
+// ---------------------------------------------------------------- URL sync
+
+function currentViewParams(): ViewParams | null {
+  return viewCustomized ? { cx: view.cx, cy: view.cy, span: view.height / view.scale } : null;
+}
+
+let urlTimer: number | undefined;
+
+function writeUrl(): void {
+  window.clearTimeout(urlTimer);
+  const query = encodeState(settings, currentViewParams());
+  history.replaceState(null, '', query ? `?${query}` : location.pathname);
+}
+
+function scheduleUrlUpdate(): void {
+  window.clearTimeout(urlTimer);
+  urlTimer = window.setTimeout(writeUrl, URL_UPDATE_DELAY_MS);
+}
+
 // ---------------------------------------------------------------- UI state
 
 const numberFormat = new Intl.NumberFormat('en-US');
 
+/** Reflect settings in the form controls (on start-up, e.g. from a shared link). */
+function syncForm(): void {
+  ui.shapeRadios.forEach((r) => (r.checked = r.value === settings.shape));
+  ui.randomCount.value = String(settings.randomCount);
+  ui.ifsPreset.value = settings.ifsPreset;
+  ifsEditor.setMaps(settings.ifsMaps);
+  ui.ratio.value = String(settings.ratio);
+  ui.ratioValue.textContent = settings.ratio.toFixed(3);
+  ui.rule.value = settings.rule;
+  ui.points.value = String(settings.totalPoints);
+  ui.animate.checked = settings.animate;
+  ui.speed.value = String(settings.speed);
+  ui.style.value = settings.style;
+  ui.gamma.value = String(settings.gamma);
+  ui.gammaValue.textContent = settings.gamma.toFixed(2);
+  ui.color.value = settings.color;
+  ui.background.value = settings.background;
+  ui.showVertices.checked = settings.showVertices;
+  stage.style.background = settings.background;
+}
+
 function updateControls(): void {
   const shape = settings.shape;
-  const isFern = shape === 'fern';
-  const finished = system !== null && drawn >= settings.totalPoints;
+  const isIfs = shape === 'ifs';
 
   ui.randomControls.hidden = shape !== 'random';
   ui.customControls.hidden = shape !== 'custom';
-  ui.undoPoint.disabled = customVertices.length === 0;
-  ui.clearPoints.disabled = customVertices.length === 0;
+  ui.ifsControls.hidden = !isIfs;
+  ui.undoPoint.disabled = settings.customVertices.length === 0;
+  ui.clearPoints.disabled = settings.customVertices.length === 0;
 
-  ui.ratio.disabled = isFern;
-  ui.rule.disabled = isFern;
-  ui.ratioPresets.forEach((b) => (b.disabled = isFern));
-  ui.ruleSection.title = isFern ? 'The fern is defined by its own affine maps' : '';
+  ui.ratio.disabled = isIfs;
+  ui.rule.disabled = isIfs;
+  ui.ratioPresets.forEach((b) => (b.disabled = isIfs));
+  ui.ruleSection.title = isIfs ? 'IFS fractals are defined by their own affine maps' : '';
 
   ui.speed.disabled = !settings.animate;
-  ui.speedValue.textContent = `${numberFormat.format(pointsPerFrame())} / frame`;
+  ui.speedValue.textContent = `${numberFormat.format(pointsPerFrame(settings.speed))} / frame`;
   ui.gammaField.hidden = settings.style !== 'density';
-  ui.showVertices.disabled = isFern;
+  ui.showVertices.disabled = isIfs;
 
-  ui.pause.disabled = !system || finished;
-  ui.pause.textContent = paused ? 'Resume' : 'Pause';
-  ui.redraw.disabled = !system;
-  ui.save.disabled = !system;
+  ui.redraw.disabled = !hasSystem;
+  ui.save.disabled = !hasSystem;
 
-  const needsPoints = shape === 'custom' && customVertices.length < 2;
-  ui.hint.hidden = !needsPoints;
+  ui.hint.hidden = !(shape === 'custom' && settings.customVertices.length < 2);
   stage.classList.toggle('placing', shape === 'custom');
+
+  updateStatus();
+}
+
+function updateStatus(): void {
+  const done = progress?.done ?? true;
+  ui.pause.disabled = !hasSystem || done;
+  ui.pause.textContent = paused ? 'Resume' : 'Pause';
 
   if (message) {
     ui.status.textContent = message;
-  } else if (!system) {
+  } else if (systemError) {
+    ui.status.textContent = systemError;
+  } else if (!hasSystem || !progress) {
     ui.status.textContent = 'Place at least 2 fixed points.';
   } else {
-    const state = finished ? 'done' : paused ? 'paused' : 'drawing…';
+    const state = done ? 'done' : paused ? 'paused' : 'drawing…';
     ui.status.textContent =
-      `${numberFormat.format(drawn)} / ${numberFormat.format(settings.totalPoints)} points · ${state}`;
+      `${numberFormat.format(progress.drawn)} / ${numberFormat.format(progress.total)} points · ${state}`;
   }
 }
 
 function flash(text: string): void {
   message = text;
-  updateControls();
-  window.setTimeout(() => {
+  updateStatus();
+  window.clearTimeout(messageTimer);
+  messageTimer = window.setTimeout(() => {
     message = '';
-    updateControls();
+    updateStatus();
   }, 2500);
 }
 
 function clampInt(value: string, min: number, max: number, fallback: number): number {
   const n = Math.round(Number(value));
-  if (!Number.isFinite(n)) return fallback;
-  return Math.min(max, Math.max(min, n));
+  return Number.isFinite(n) ? clamp(n, min, max) : fallback;
 }
 
 // ---------------------------------------------------------------- event wiring
+
+for (const preset of IFS_PRESETS) ui.ifsPreset.add(new Option(preset.name, preset.id));
 
 ui.shapeRadios.forEach((radio) =>
   radio.addEventListener('change', () => {
@@ -291,25 +334,36 @@ ui.shapeRadios.forEach((radio) =>
 );
 
 ui.randomCount.addEventListener('change', () => {
-  settings.randomCount = clampInt(ui.randomCount.value, 2, 12, settings.randomCount);
+  const { min, max } = LIMITS.randomCount;
+  settings.randomCount = clampInt(ui.randomCount.value, min, max, settings.randomCount);
   ui.randomCount.value = String(settings.randomCount);
   fitView();
   restart();
 });
 
 ui.reroll.addEventListener('click', () => {
-  randomVertexSeed = randomSeed();
+  settings.randomSeed = randomSeed();
   fitView();
   restart();
 });
 
 ui.undoPoint.addEventListener('click', () => {
-  customVertices = customVertices.slice(0, -1);
+  settings.customVertices = settings.customVertices.slice(0, -1);
   restart();
 });
 
 ui.clearPoints.addEventListener('click', () => {
-  customVertices = [];
+  settings.customVertices = [];
+  restart();
+});
+
+ui.ifsPreset.addEventListener('change', () => {
+  const preset = getIfsPreset(ui.ifsPreset.value);
+  if (!preset) return;
+  settings.ifsPreset = preset.id;
+  settings.ifsMaps = cloneMaps(preset.maps);
+  ifsEditor.setMaps(settings.ifsMaps);
+  fitView();
   restart();
 });
 
@@ -329,11 +383,13 @@ ui.rule.addEventListener('change', () => {
 });
 
 ui.points.addEventListener('change', () => {
-  settings.totalPoints = clampInt(ui.points.value, MIN_POINTS, MAX_POINTS, settings.totalPoints);
+  const { min, max } = LIMITS.points;
+  settings.totalPoints = clampInt(ui.points.value, min, max, settings.totalPoints);
   ui.points.value = String(settings.totalPoints);
-  // More points: keep going from where we are. Fewer: start over.
-  if (drawn > settings.totalPoints) restart();
-  else resume();
+  // The renderer continues the current image when the count grows, and restarts when it shrinks.
+  renderer.setTotal(settings.totalPoints);
+  paused = false;
+  scheduleUrlUpdate();
 });
 
 ui.animate.addEventListener('change', () => {
@@ -343,46 +399,51 @@ ui.animate.addEventListener('change', () => {
 
 ui.speed.addEventListener('input', () => {
   settings.speed = Number(ui.speed.value);
+  renderer.setPointsPerFrame(pointsPerFrame(settings.speed));
   updateControls();
+  scheduleUrlUpdate();
 });
+
+function restyle(): void {
+  renderer.setStyle(styleSpec());
+  drawOverlay();
+  updateControls();
+  scheduleUrlUpdate();
+}
 
 ui.style.addEventListener('change', () => {
   settings.style = ui.style.value as RenderStyle;
-  blit();
-  updateControls();
+  restyle();
 });
 
 ui.gamma.addEventListener('input', () => {
   settings.gamma = Number(ui.gamma.value);
   ui.gammaValue.textContent = settings.gamma.toFixed(2);
-  blit();
+  restyle();
 });
 
 ui.color.addEventListener('input', () => {
   settings.color = ui.color.value;
-  blit();
-  drawOverlay();
+  restyle();
 });
 
 ui.background.addEventListener('input', () => {
   settings.background = ui.background.value;
   stage.style.background = settings.background;
-  blit();
-  drawOverlay();
+  restyle();
 });
 
 ui.showVertices.addEventListener('change', () => {
   settings.showVertices = ui.showVertices.checked;
   drawOverlay();
+  scheduleUrlUpdate();
 });
 
 ui.pause.addEventListener('click', () => {
   paused = !paused;
-  if (paused) {
-    cancelAnimationFrame(rafId);
-    rafId = 0;
-  }
-  resume();
+  if (paused) renderer.pause();
+  else renderer.resume();
+  updateStatus();
 });
 
 ui.redraw.addEventListener('click', restart);
@@ -392,7 +453,15 @@ ui.fitView.addEventListener('click', () => {
   restart();
 });
 
-ui.save.addEventListener('click', savePng);
+ui.copyLink.addEventListener('click', () => {
+  writeUrl();
+  navigator.clipboard.writeText(location.href).then(
+    () => flash('Link copied to clipboard.'),
+    () => flash('Could not copy. Use the address bar instead.'),
+  );
+});
+
+ui.save.addEventListener('click', () => void savePng());
 
 // ---------------------------------------------------------------- canvas interaction
 
@@ -410,6 +479,7 @@ stage.addEventListener(
     // deltaMode 1 = lines (some mice / Firefox); normalise to roughly pixels.
     const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
     view.zoomAt(sx, sy, Math.exp(-delta * 0.0015));
+    viewCustomized = true;
     restart();
   },
   { passive: false },
@@ -434,6 +504,7 @@ stage.addEventListener('pointermove', (e) => {
   view.panBy((e.clientX - drag.lastX) * dpr, (e.clientY - drag.lastY) * dpr);
   drag.lastX = e.clientX;
   drag.lastY = e.clientY;
+  viewCustomized = true;
   restart();
 });
 
@@ -449,35 +520,46 @@ stage.addEventListener('pointerup', endDrag);
 stage.addEventListener('pointercancel', endDrag);
 
 function addCustomVertex(e: MouseEvent): void {
-  if (customVertices.length >= MAX_CUSTOM_VERTICES) {
-    flash(`Maximum of ${MAX_CUSTOM_VERTICES} fixed points reached.`);
+  if (settings.customVertices.length >= LIMITS.customVertices) {
+    flash(`Maximum of ${LIMITS.customVertices} fixed points reached.`);
     return;
   }
   const { sx, sy } = toCanvasPixels(e);
-  customVertices = [...customVertices, view.toWorld(sx, sy)];
+  settings.customVertices = [...settings.customVertices, view.toWorld(sx, sy)];
   restart();
 }
 
 // ---------------------------------------------------------------- export
 
-function savePng(): void {
-  const out = document.createElement('canvas');
-  out.width = canvas.width;
-  out.height = canvas.height;
-  const outCtx = out.getContext('2d')!;
-  outCtx.drawImage(canvas, 0, 0);
-  if (settings.showVertices && settings.shape !== 'fern') outCtx.drawImage(overlay, 0, 0);
+async function savePng(): Promise<void> {
+  const fractal = await renderer.exportPng();
+  if (!fractal) {
+    flash('Export failed.');
+    return;
+  }
 
-  out.toBlob((blob) => {
-    if (!blob) return;
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
-    a.href = url;
-    a.download = `chaos-game-${settings.shape}-${stamp}.png`;
-    a.click();
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  }, 'image/png');
+  let blob: Blob | null = fractal;
+  if (settings.showVertices && vertices.length > 0) {
+    // Composite the fixed points (drawn on the main-thread overlay) onto the image.
+    const bitmap = await createImageBitmap(fractal);
+    const out = document.createElement('canvas');
+    out.width = bitmap.width;
+    out.height = bitmap.height;
+    const ctx = out.getContext('2d')!;
+    ctx.drawImage(bitmap, 0, 0);
+    ctx.drawImage(overlay, 0, 0);
+    blob = await new Promise<Blob | null>((resolve) => out.toBlob(resolve, 'image/png'));
+  }
+  if (!blob) return;
+
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  const stamp = new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-');
+  const name = settings.shape === 'ifs' ? settings.ifsPreset : settings.shape;
+  a.href = url;
+  a.download = `chaos-game-${name}-${stamp}.png`;
+  a.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 // ---------------------------------------------------------------- sizing & start
@@ -488,22 +570,28 @@ function resize(): void {
   const dpr = window.devicePixelRatio || 1;
   const width = Math.max(1, Math.round(stage.clientWidth * dpr));
   const height = Math.max(1, Math.round(stage.clientHeight * dpr));
-  if (width === canvas.width && height === canvas.height && initialised) return;
+  if (initialised && width === overlay.width && height === overlay.height) return;
 
-  for (const c of [canvas, overlay]) {
-    c.width = width;
-    c.height = height;
-  }
+  // The fractal canvas itself is sized by the renderer (it may live in a worker).
+  overlay.width = width;
+  overlay.height = height;
   view.resize(width, height);
-  buffer = new DensityBuffer(width, height);
-  image = ctx.createImageData(width, height);
 
   if (!initialised) {
     initialised = true;
+    if (pendingView) {
+      view.cx = pendingView.cx;
+      view.cy = pendingView.cy;
+      view.scale = height / pendingView.span;
+      pendingView = null;
+    } else {
+      fitView();
+    }
+  } else if (!viewCustomized) {
     fitView();
   }
   restart();
 }
 
-stage.style.background = settings.background;
+syncForm();
 new ResizeObserver(resize).observe(stage);

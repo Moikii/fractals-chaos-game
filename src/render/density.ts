@@ -44,7 +44,8 @@ export function accumulate(system: PointSystem, view: View, buffer: DensityBuffe
     system.step();
     const px = Math.floor(system.x * s + ox);
     const py = Math.floor(oy - system.y * s);
-    if (px < 0 || py < 0 || px >= width || py >= height) continue;
+    // Written as a negated range check so NaN (from diverging maps) is rejected too.
+    if (!(px >= 0 && py >= 0 && px < width && py < height)) continue;
     const idx = py * width + px;
     const c = counts[idx]! + 1;
     counts[idx] = c;

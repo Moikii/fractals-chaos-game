@@ -6,7 +6,7 @@ repeat. Out of pure randomness, structures like the Sierpinski triangle and the 
 
 ### ▶ [Live demo](https://moikii.github.io/fractals-chaos-game/)
 
-![Gallery of fractals rendered with the app](docs/gallery.png)
+![Animation: fractals emerging from random points](docs/demo.gif)
 
 ## Features
 
@@ -14,10 +14,13 @@ repeat. Out of pure randomness, structures like the Sierpinski triangle and the 
 - **Vertex rules** such as "never the same vertex twice" or "never a neighbour of the last one", which turn simple shapes into intricate patterns
 - **IFS fractals:** Barnsley fern, Heighway dragon, Lévy C curve, Koch curve, Sierpinski carpet, fractal tree, and an **editor** for designing your own affine maps
 - **Density rendering:** pixels are coloured by log(hit count), which shows far more structure than plain dots
+- **Colour palettes:** single colour or gradients (Inferno, Magma, Viridis, Fire, Ocean, Ice, Spectral), with adjustable gamma
 - **Zoom & pan** (scroll / drag) with full float64 precision
 - **Shareable links:** the URL always encodes the current fractal, colours and view, e.g. [this dragon](https://moikii.github.io/fractals-chaos-game/?s=ifs&ifs=dragon&c=7fd6ff)
 - **Smooth at 100 million points:** iteration and rendering run in a Web Worker on an `OffscreenCanvas`, so the UI never blocks
 - Animated or instant drawing, PNG export
+
+![Gallery of fractals rendered with the app](docs/gallery.png)
 
 ![Screenshot of the app](docs/screenshot.png)
 
@@ -39,11 +42,13 @@ repeat. Out of pure randomness, structures like the Sierpinski triangle and the 
 | `src/core/` | Pure maths, no DOM: chaos game, IFS, presets, seedable PRNG |
 | `src/render/view.ts` | World ↔ screen transform (zoom / pan) |
 | `src/render/density.ts` | Per-pixel hit histogram and tone mapping |
+| `src/render/palette.ts` | Gradient palettes, baked into 256-entry lookup tables |
 | `src/render/engine.ts` | Frame-budgeted render loop; runs unchanged in a worker or on the main thread |
 | `src/render/client.ts` | Worker client, with a main-thread fallback when `OffscreenCanvas` is unavailable |
 | `src/state/` | Typed settings with validation, and URL encoding / decoding |
 | `src/ui/` | IFS map editor |
 | `src/main.ts` | Wires the UI to the renderer |
+| `scripts/make-gif.ts` | Renders the README animation in Node, using the same engine code |
 
 Notes on a few design decisions:
 
@@ -70,6 +75,7 @@ npm install
 npm run dev      # dev server with hot reload
 npm test         # unit tests (Vitest)
 npm run build    # type-check and production build into dist/
+npm run gif      # regenerate docs/demo.gif
 ```
 
 Every push to `main` is tested and deployed to GitHub Pages via GitHub Actions.

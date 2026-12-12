@@ -6,8 +6,8 @@ import { IFS_PRESETS, getIfsPreset } from './core/ifs-presets';
 import { randomVertices, regularPolygon } from './core/presets';
 import { mulberry32, randomSeed } from './core/rng';
 import { createRenderClient } from './render/client';
-import type { RenderStyle } from './render/density';
-import type { ColorMode } from './render/color-mode';
+import type { RenderStyle, Rgb } from './render/density';
+import { swatchesCss, vertexColors, type ColorMode } from './render/color-mode';
 import { PALETTES, paletteCss, type PaletteId } from './render/palette';
 import type { Progress, StyleSpec, SystemSpec } from './render/engine';
 import { View } from './render/view';
@@ -213,14 +213,24 @@ function restart(): void {
   scheduleUrlUpdate();
 }
 
+/** The vertex / map colors for the current shape in vertex color mode, else null. */
+function currentVertexColors(): Rgb[] | null {
+  if (settings.colorMode !== 'vertex') return null;
+  const n = settings.shape === 'ifs' ? settings.ifsMaps.length : vertices.length;
+  return n > 0 ? vertexColors(settings.palette, settings.color, n) : null;
+}
+
 function drawOverlay(): void {
   overlayCtx.clearRect(0, 0, overlay.width, overlay.height);
   if (!settings.showVertices) return;
   const dpr = window.devicePixelRatio || 1;
-  overlayCtx.lineWidth = 1.5 * dpr;
-  overlayCtx.strokeStyle = settings.color;
+  // In vertex mode each marker gets its vertex color, so the markers double as a legend.
+  const colors = currentVertexColors();
+  overlayCtx.lineWidth = (colors ? 2.5 : 1.5) * dpr;
   overlayCtx.fillStyle = settings.background;
-  for (const v of vertices) {
+  for (const [i, v] of vertices.entries()) {
+    const c = colors?.[i];
+    overlayCtx.strokeStyle = c ? `rgb(${c.r} ${c.g} ${c.b})` : settings.color;
     overlayCtx.beginPath();
     overlayCtx.arc(view.toScreenX(v.x), view.toScreenY(v.y), 4 * dpr, 0, 2 * Math.PI);
     overlayCtx.fill();
@@ -292,9 +302,14 @@ function updateControls(): void {
   ui.speed.disabled = !settings.animate;
   ui.speedValue.textContent = `${numberFormat.format(pointsPerFrame(settings.speed))} / frame`;
   const density = settings.style === 'density';
+  const vertexMode = settings.colorMode === 'vertex';
   ui.gammaField.hidden = !density;
-  ui.paletteField.hidden = !density;
-  ui.palettePreview.style.background = paletteCss(settings.palette, settings.color, settings.background);
+  // The palette also picks the vertex colors, so it matters in vertex mode even for dots.
+  ui.paletteField.hidden = !density && !vertexMode;
+  const swatches = currentVertexColors();
+  ui.palettePreview.style.background = swatches
+    ? swatchesCss(swatches)
+    : paletteCss(settings.palette, settings.color, settings.background);
   ui.showVertices.disabled = isIfs;
 
   ui.redraw.disabled = !hasSystem;

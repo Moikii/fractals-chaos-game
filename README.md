@@ -15,6 +15,7 @@ repeat. Out of pure randomness, structures like the Sierpinski triangle and the 
 - **IFS fractals:** Barnsley fern, Heighway dragon, Lévy C curve, Koch curve, Sierpinski carpet, fractal tree, and an **editor** for designing your own affine maps
 - **Density rendering:** pixels are colored by log(hit count), which shows far more structure than plain dots
 - **Color palettes:** single color or gradients (Inferno, Magma, Viridis, Fire, Ocean, Ice, Spectral), with adjustable gamma
+- **Color by vertex:** every point takes the color of the vertex (or IFS map) it jumped to, which makes the self-similar copies visible, e.g. [the fern's four maps](https://moikii.github.io/fractals-chaos-game/?s=ifs&ifs=fern&col=vertex&pal=spectral)
 - **Zoom & pan** (scroll / drag) with full float64 precision
 - **Shareable links:** the URL always encodes the current fractal, colors and view, e.g. [this dragon](https://moikii.github.io/fractals-chaos-game/?s=ifs&ifs=dragon&c=7fd6ff)
 - **Smooth at 100 million points:** iteration and rendering run in a Web Worker on an `OffscreenCanvas`, so the UI never blocks
@@ -43,6 +44,7 @@ repeat. Out of pure randomness, structures like the Sierpinski triangle and the 
 | `src/render/view.ts` | World ↔ screen transform (zoom / pan) |
 | `src/render/density.ts` | Per-pixel hit histogram and tone mapping |
 | `src/render/palette.ts` | Gradient palettes, baked into 256-entry lookup tables |
+| `src/render/color-mode.ts` | Color modes and the per-vertex colors (palette samples or a hue wheel) |
 | `src/render/engine.ts` | Frame-budgeted render loop; runs unchanged in a worker or on the main thread |
 | `src/render/client.ts` | Worker client, with a main-thread fallback when `OffscreenCanvas` is unavailable |
 | `src/state/` | Typed settings with validation, and URL encoding / decoding |

@@ -67,3 +67,12 @@ export function hslToRgb(h: number, s: number, l: number): Rgb {
   };
   return { r: channel(0), g: channel(8), b: channel(4) };
 }
+
+/** CSS gradient with one hard-edged band per color, for the palette preview in vertex mode. */
+export function swatchesCss(colors: readonly Rgb[]): string {
+  const n = colors.length;
+  const bands = colors.map(
+    ({ r, g, b }, i) => `rgb(${r} ${g} ${b}) ${((i / n) * 100).toFixed(2)}% ${(((i + 1) / n) * 100).toFixed(2)}%`,
+  );
+  return `linear-gradient(to right, ${bands.join(', ')})`;
+}

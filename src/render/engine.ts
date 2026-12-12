@@ -3,8 +3,8 @@ import type { Vec2 } from '../core/geometry';
 import { Ifs, type AffineMap } from '../core/ifs';
 import { mulberry32 } from '../core/rng';
 import type { PointSystem } from '../core/system';
-import { DensityBuffer, accumulate, renderToImage, type RenderStyle, type ToneMap } from './density';
-import { type ColorMode } from './color-mode';
+import { DensityBuffer, accumulate, colorTable, renderToImage, type RenderStyle, type ToneMap } from './density';
+import { vertexColors, type ColorMode } from './color-mode';
 import { buildRamp, packRgb, parseHexColor, type PaletteId } from './palette';
 import { View } from './view';
 
@@ -56,10 +56,18 @@ export function createSystem(spec: SystemSpec, seed: number): PointSystem {
     : new Ifs({ maps: spec.maps }, rng);
 }
 
+/** Number of vertices (chaos game) or maps (IFS), i.e. the range of PointSystem.index. */
+export function indexCount(spec: SystemSpec): number {
+  return spec.kind === 'chaos' ? spec.vertices.length : spec.maps.length;
+}
+
 export function toneMapFor(style: StyleSpec): ToneMap {
+  const background = parseHexColor(style.background);
   return {
     style: style.style,
-    background: packRgb(parseHexColor(style.background)),
+    colorMode: style.colorMode,
+    background: packRgb(background),
+    backgroundRgb: background,
     dot: packRgb(parseHexColor(style.color)),
     ramp: buildRamp(style.palette, style.color, style.background),
     gamma: style.gamma,
@@ -91,7 +99,10 @@ export class RenderEngine {
   private readonly view = new View();
   private buffer = new DensityBuffer(1, 1);
   private image: ImageData;
+  private style: StyleSpec;
   private tone: ToneMap;
+  /** Flat r, g, b per vertex / map; null unless the color mode is 'vertex'. */
+  private indexColors: Float32Array | null = null;
 
   private job: JobSpec | null = null;
   private system: PointSystem | null = null;
@@ -108,6 +119,7 @@ export class RenderEngine {
     if (!ctx) throw new Error('2D canvas context unavailable');
     this.ctx = ctx;
     this.image = ctx.createImageData(1, 1);
+    this.style = style;
     this.tone = toneMapFor(style);
   }
 
@@ -122,6 +134,7 @@ export class RenderEngine {
 
     this.system = job.system ? createSystem(job.system, job.seed) : null;
     if (this.system) for (let i = 0; i < WARMUP_STEPS; i++) this.system.step();
+    this.updateIndexColors();
 
     this.present();
     this.report();
@@ -129,7 +142,20 @@ export class RenderEngine {
   }
 
   setStyle(style: StyleSpec): void {
+    const old = this.style;
+    this.style = style;
     this.tone = toneMapFor(style);
+
+    // Vertex colors are folded into the per-pixel averages while drawing, so changing
+    // them means drawing again. Everything else (style, gamma, background) is applied
+    // when the buffer is turned into pixels and only needs a repaint.
+    const vertexColorsChanged =
+      style.colorMode === 'vertex' &&
+      (old.colorMode !== 'vertex' || old.palette !== style.palette || old.color !== style.color);
+    if (vertexColorsChanged && this.job) {
+      this.start(this.job);
+      return;
+    }
     this.present();
   }
 
@@ -169,6 +195,17 @@ export class RenderEngine {
 
   // ------------------------------------------------------------ internals
 
+  /** Rebuild the vertex color table for the current system and style (null outside vertex mode). */
+  private updateIndexColors(): void {
+    const spec = this.job?.system;
+    if (this.style.colorMode !== 'vertex' || !spec) {
+      this.indexColors = null;
+      return;
+    }
+    this.buffer.enableColors();
+    this.indexColors = colorTable(vertexColors(this.style.palette, this.style.color, indexCount(spec)));
+  }
+
   private ensureSize(width: number, height: number): void {
     if (this.buffer.width === width && this.buffer.height === height) return;
     this.canvas.width = width;
@@ -200,13 +237,13 @@ export class RenderEngine {
 
     if (job.animate) {
       const n = Math.min(job.pointsPerFrame, job.total - this.drawn);
-      accumulate(system, this.view, this.buffer, n);
+      accumulate(system, this.view, this.buffer, n, this.indexColors);
       this.drawn += n;
     } else {
       const start = performance.now();
       while (this.drawn < job.total && performance.now() - start < FRAME_BUDGET_MS) {
         const n = Math.min(BATCH_SIZE, job.total - this.drawn);
-        accumulate(system, this.view, this.buffer, n);
+        accumulate(system, this.view, this.buffer, n, this.indexColors);
         this.drawn += n;
       }
     }

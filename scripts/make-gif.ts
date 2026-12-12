@@ -92,7 +92,7 @@ scenes.forEach((scene, sceneIndex) => {
   const system = scene.make(1000 + sceneIndex);
   for (let i = 0; i < 256; i++) system.step();
 
-  const tone = toneMapFor({ style: 'density', palette: scene.palette, color: scene.color, background: BACKGROUND, gamma: scene.gamma });
+  const tone = toneMapFor({ style: 'density', colorMode: 'palette', palette: scene.palette, color: scene.color, background: BACKGROUND, gamma: scene.gamma });
   let drawn = 0;
 
   for (let f = 0; f < FRAMES_PER_SCENE; f++) {

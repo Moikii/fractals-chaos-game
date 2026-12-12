@@ -11,7 +11,8 @@ import { getIfsPreset, type IfsPresetId } from '../src/core/ifs-presets';
 import { regularPolygon } from '../src/core/presets';
 import { mulberry32 } from '../src/core/rng';
 import type { PointSystem } from '../src/core/system';
-import { DensityBuffer, accumulate, renderToImage } from '../src/render/density';
+import { vertexColors, type ColorMode } from '../src/render/color-mode';
+import { DensityBuffer, accumulate, colorTable, renderToImage } from '../src/render/density';
 import { toneMapFor } from '../src/render/engine';
 import type { PaletteId } from '../src/render/palette';
 import { View } from '../src/render/view';
@@ -32,6 +33,9 @@ interface Scene {
   total: number;
   palette: PaletteId;
   color: string;
+  colorMode: ColorMode;
+  /** Number of vertices / maps, for vertex coloring. */
+  indexCount: number;
   /** Higher values darken mid densities; useful for attractors that fill their area evenly. */
   gamma: number;
 }
@@ -54,11 +58,13 @@ function chaosScene(
     total: 4_000_000,
     palette,
     color,
+    colorMode: 'palette',
+    indexCount: n,
     gamma,
   };
 }
 
-function ifsScene(id: IfsPresetId, palette: PaletteId, color: string, gamma = 0.6): Scene {
+function ifsScene(id: IfsPresetId, palette: PaletteId, color: string, colorMode: ColorMode, gamma = 0.6): Scene {
   const preset = getIfsPreset(id)!;
   return {
     name: preset.name,
@@ -67,15 +73,17 @@ function ifsScene(id: IfsPresetId, palette: PaletteId, color: string, gamma = 0.
     total: 4_000_000,
     palette,
     color,
+    colorMode,
+    indexCount: preset.maps.length,
     gamma,
   };
 }
 
 const scenes: Scene[] = [
   chaosScene('Sierpinski triangle', 3, 0.5, 'any', 'solid', '#ffb347'),
-  ifsScene('fern', 'viridis', '#8be37a'),
+  ifsScene('fern', 'spectral', '#8be37a', 'vertex'),
   chaosScene('Pentagon, no-neighbor rule', 5, 0.618034, 'no-neighbor', 'magma', '#ff7eb6'),
-  ifsScene('dragon', 'ocean', '#7fd6ff', 2.2),
+  ifsScene('dragon', 'ocean', '#7fd6ff', 'palette', 2.2),
 ];
 
 // ImageData only exists in browsers; renderToImage just needs the pixel array.
@@ -92,13 +100,19 @@ scenes.forEach((scene, sceneIndex) => {
   const system = scene.make(1000 + sceneIndex);
   for (let i = 0; i < 256; i++) system.step();
 
-  const tone = toneMapFor({ style: 'density', colorMode: 'palette', palette: scene.palette, color: scene.color, background: BACKGROUND, gamma: scene.gamma });
+  const { palette, color, colorMode, gamma } = scene;
+  const tone = toneMapFor({ style: 'density', colorMode, palette, color, background: BACKGROUND, gamma });
+  let indexColors: Float32Array | null = null;
+  if (colorMode === 'vertex') {
+    buffer.enableColors();
+    indexColors = colorTable(vertexColors(palette, color, scene.indexCount));
+  }
   let drawn = 0;
 
   for (let f = 0; f < FRAMES_PER_SCENE; f++) {
     // Exponential schedule: individual dots first, then the structure fills in.
     const target = Math.round(START_POINTS * (scene.total / START_POINTS) ** (f / (FRAMES_PER_SCENE - 1)));
-    accumulate(system, view, buffer, target - drawn);
+    accumulate(system, view, buffer, target - drawn, indexColors);
     drawn = target;
 
     renderToImage(buffer, image, tone);

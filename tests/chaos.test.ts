@@ -20,7 +20,7 @@ describe('ChaosGame', () => {
     expect(() => new ChaosGame({ vertices: triangle, ratio: NaN, rule: 'any' }, rng)).toThrow();
   });
 
-  it('moves the given fraction of the way towards the chosen vertex', () => {
+  it('moves the given fraction of the way toward the chosen vertex', () => {
     // rng 0.4 → vertex index floor(0.4 * 3) = 1, i.e. (1, 0)
     const game = new ChaosGame({ vertices: triangle, ratio: 0.75, rule: 'any' }, sequenceRng([0.4]), { x: 0, y: 1 });
     game.step();

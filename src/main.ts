@@ -72,7 +72,6 @@ const ui = {
   speed: el<HTMLInputElement>('speed'),
   speedValue: el<HTMLOutputElement>('speed-value'),
   style: el<HTMLSelectElement>('style'),
-  colorModeField: el<HTMLElement>('color-mode-field'),
   colorMode: el<HTMLSelectElement>('color-mode'),
   paletteField: el<HTMLElement>('palette-field'),
   palette: el<HTMLSelectElement>('palette'),

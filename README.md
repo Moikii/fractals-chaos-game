@@ -1,7 +1,7 @@
 # Chaos Game: Fractals from Noise
 
 An interactive, browser-based explorer for the **chaos game** and **iterated function systems**.
-Start at a random point, jump a fixed fraction of the way towards a randomly chosen vertex, plot, and
+Start at a random point, jump a fixed fraction of the way toward a randomly chosen vertex, plot, and
 repeat. Out of pure randomness, structures like the Sierpinski triangle and the Barnsley fern appear.
 
 ### ▶ [Live demo](https://moikii.github.io/fractals-chaos-game/)
@@ -33,16 +33,17 @@ repeat. Out of pure randomness, structures like the Sierpinski triangle and the 
 │ UI, settings, URL sync        │ ──────────────▶ │ RenderEngine                  │
 │ View (zoom / pan)             │  JobSpec: what  │  PointSystem.step() × N       │
 │ overlay (fixed points)        │  to draw, where │  → hit histogram (Uint32)     │
-│                               │ ◀────────────── │  → log tone mapping           │
-│                               │    progress     │  → OffscreenCanvas            │
+│                               │ ◀────────────── │    + average vertex color     │
+│                               │    progress     │  → log tone mapping           │
+│                               │                 │  → OffscreenCanvas            │
 └───────────────────────────────┘                 └───────────────────────────────┘
 ```
 
 | Module | Responsibility |
 | --- | --- |
-| `src/core/` | Pure maths, no DOM: chaos game, IFS, presets, seedable PRNG |
+| `src/core/` | Pure math, no DOM: chaos game, IFS, presets, seedable PRNG |
 | `src/render/view.ts` | World ↔ screen transform (zoom / pan) |
-| `src/render/density.ts` | Per-pixel hit histogram and tone mapping |
+| `src/render/density.ts` | Per-pixel hit histogram (plus average vertex color) and tone mapping |
 | `src/render/palette.ts` | Gradient palettes, baked into 256-entry lookup tables |
 | `src/render/color-mode.ts` | Color modes and the per-vertex colors (palette samples or a hue wheel) |
 | `src/render/engine.ts` | Frame-budgeted render loop; runs unchanged in a worker or on the main thread |
@@ -54,13 +55,15 @@ repeat. Out of pure randomness, structures like the Sierpinski triangle and the 
 
 Notes on a few design decisions:
 
-- **The chaos game is a special case of an IFS.** Jumping a fraction *r* towards vertex *v* is the affine map
-  *p ↦ (1 − r)·p + r·v*. Both share a minimal `PointSystem` interface (`step()`, `x`, `y`) that allocates
-  nothing per step, because it is called hundreds of millions of times.
+- **The chaos game is a special case of an IFS.** Jumping a fraction *r* toward vertex *v* is the affine map
+  *p ↦ (1 − r)·p + r·v*. Both share a minimal `PointSystem` interface (`step()`, `x`, `y`, and `index`, the vertex or map
+  just used) that allocates nothing per step, because it is called hundreds of millions of times.
 - **Zoom is a view transform.** Points are always generated in world coordinates, and only the mapping to
   pixels changes. The original version moved the (integer) fixed points instead, which lost precision with every zoom step.
 - **Rendering is budgeted per frame.** The worker iterates for about 14 ms, presents the frame, and yields.
   New jobs (from zooming, panning or changed settings) cancel the old one immediately.
+- **Vertex colors are a running average.** Each pixel stores the mean color of its hits, updated as
+  *avg += (color − avg) / count*. Unlike a sum, it can't lose precision or overflow, however dense a pixel gets.
 - **URL state is validated.** Malformed or out-of-range values from a link fall back to defaults instead of
   breaking the app. Only non-default values are written, to keep links short.
 

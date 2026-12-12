@@ -12,14 +12,14 @@ export type VertexRule = 'any' | 'no-repeat' | 'no-neighbor';
 
 export interface ChaosConfig {
   vertices: readonly Vec2[];
-  /** Fraction of the distance travelled towards the chosen vertex, in (0, 1]. */
+  /** Fraction of the distance traveled toward the chosen vertex, in (0, 1]. */
   ratio: number;
   rule: VertexRule;
 }
 
 /**
  * The chaos game: repeatedly jump a fixed fraction of the way from the current
- * point towards a randomly chosen vertex.
+ * point toward a randomly chosen vertex.
  */
 export class ChaosGame implements PointSystem {
   x: number;

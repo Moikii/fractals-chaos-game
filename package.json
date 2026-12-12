@@ -1,7 +1,7 @@
 {
   "name": "fractals-chaos-game",
   "private": true,
-  "version": "0.1.0",
+  "version": "1.0.0",
   "description": "Interactive chaos game and IFS fractal explorer in the browser",
   "type": "module",
   "scripts": {

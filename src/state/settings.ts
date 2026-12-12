@@ -3,6 +3,7 @@ import type { Vec2 } from '../core/geometry';
 import type { AffineMap } from '../core/ifs';
 import { getIfsPreset, type IfsPresetId } from '../core/ifs-presets';
 import type { RenderStyle } from '../render/density';
+import type { ColorMode } from '../render/color-mode';
 import type { PaletteId } from '../render/palette';
 
 export type Shape = 'triangle' | 'square' | 'pentagon' | 'hexagon' | 'random' | 'custom' | 'ifs';
@@ -10,6 +11,7 @@ export type Shape = 'triangle' | 'square' | 'pentagon' | 'hexagon' | 'random' | 
 export const SHAPES: readonly Shape[] = ['triangle', 'square', 'pentagon', 'hexagon', 'random', 'custom', 'ifs'];
 export const VERTEX_RULES: readonly VertexRule[] = ['any', 'no-repeat', 'no-neighbor'];
 export const RENDER_STYLES: readonly RenderStyle[] = ['density', 'dots'];
+export const COLOR_MODES: readonly ColorMode[] = ['palette', 'vertex'];
 
 export const LIMITS = {
   points: { min: 1_000, max: 100_000_000 },
@@ -36,6 +38,7 @@ export interface Settings {
   /** Slider position 0..100, mapped exponentially to points per frame. */
   speed: number;
   style: RenderStyle;
+  colorMode: ColorMode;
   palette: PaletteId;
   gamma: number;
   color: string;
@@ -61,6 +64,7 @@ export function defaultSettings(): Settings {
     animate: false,
     speed: 40,
     style: 'density',
+    colorMode: 'palette',
     palette: 'solid',
     gamma: 0.6,
     color: '#ffb347',

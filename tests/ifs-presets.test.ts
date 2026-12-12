@@ -29,8 +29,8 @@ describe('IFS presets', () => {
     const eps = 1e-9;
     for (let i = 0; i < 50_000; i++) {
       ifs.step();
-      const inCentre = ifs.x > 1 / 3 + eps && ifs.x < 2 / 3 - eps && ifs.y > 1 / 3 + eps && ifs.y < 2 / 3 - eps;
-      expect(inCentre).toBe(false);
+      const inCenter = ifs.x > 1 / 3 + eps && ifs.x < 2 / 3 - eps && ifs.y > 1 / 3 + eps && ifs.y < 2 / 3 - eps;
+      expect(inCenter).toBe(false);
     }
   });
 });

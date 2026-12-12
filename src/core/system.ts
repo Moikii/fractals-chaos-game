@@ -8,5 +8,6 @@
 export interface PointSystem {
   readonly x: number;
   readonly y: number;
+  readonly index: number;
   step(): void;
 }

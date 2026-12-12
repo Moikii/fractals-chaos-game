@@ -20,11 +20,11 @@ describe('ChaosGame', () => {
     expect(() => new ChaosGame({ vertices: triangle, ratio: NaN, rule: 'any' }, rng)).toThrow();
   });
 
-  it('moves the given fraction of the way towards the chosen vertex', () => {
+  it('moves the given fraction of the way toward the chosen vertex', () => {
     // rng 0.4 → vertex index floor(0.4 * 3) = 1, i.e. (1, 0)
     const game = new ChaosGame({ vertices: triangle, ratio: 0.75, rule: 'any' }, sequenceRng([0.4]), { x: 0, y: 1 });
     game.step();
-    expect(game.lastVertex).toBe(1);
+    expect(game.index).toBe(1);
     expect(game.x).toBeCloseTo(0.75);
     expect(game.y).toBeCloseTo(0.25);
   });
@@ -57,7 +57,7 @@ describe('ChaosGame', () => {
     const seen = new Set<number>();
     for (let i = 0; i < 1_000; i++) {
       game.step();
-      seen.add(game.lastVertex);
+      seen.add(game.index);
     }
     expect(seen.size).toBe(5);
   });
@@ -67,21 +67,21 @@ describe('ChaosGame', () => {
     let prev = -1;
     for (let i = 0; i < 10_000; i++) {
       game.step();
-      expect(game.lastVertex).not.toBe(prev);
-      prev = game.lastVertex;
+      expect(game.index).not.toBe(prev);
+      prev = game.index;
     }
   });
 
-  it('never picks a neighbour of the previous vertex with the "no-neighbor" rule', () => {
+  it('never picks a neighbor of the previous vertex with the "no-neighbor" rule', () => {
     const n = 5;
     const game = new ChaosGame({ vertices: regularPolygon(n), ratio: 0.5, rule: 'no-neighbor' }, mulberry32(13));
     game.step();
-    let prev = game.lastVertex;
+    let prev = game.index;
     for (let i = 0; i < 10_000; i++) {
       game.step();
-      const d = (game.lastVertex - prev + n) % n;
+      const d = (game.index - prev + n) % n;
       expect(d === 1 || d === n - 1).toBe(false);
-      prev = game.lastVertex;
+      prev = game.index;
     }
   });
 

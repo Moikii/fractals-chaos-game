@@ -11,7 +11,7 @@ function makeView(): View {
 }
 
 describe('View', () => {
-  it('maps the view centre to the screen centre, with y pointing up', () => {
+  it('maps the view center to the screen center, with y pointing up', () => {
     const v = makeView();
     expect(v.toScreenX(1)).toBe(400);
     expect(v.toScreenY(-2)).toBe(300);

@@ -22,6 +22,7 @@ describe('URL state', () => {
       animate: true,
       speed: 70,
       style: 'dots',
+      colorMode: 'vertex',
       gamma: 0.85,
       color: '#12abef',
       background: '#ffffff',
@@ -89,7 +90,7 @@ describe('URL state', () => {
 
   it('ignores or clamps invalid values instead of failing', () => {
     const { settings, view } = decodeState(
-      's=hexagram&r=7&rule=sometimes&n=-5&g=abc&c=red&k=99&pts=1,2;3&ifs=custom&maps=1,2&x=1&y=2',
+      's=hexagram&r=7&rule=sometimes&n=-5&g=abc&c=red&k=99&pts=1,2;3&ifs=custom&col=banana&maps=1,2&x=1&y=2',
     );
     const d = defaultSettings();
     expect(settings.shape).toBe(d.shape);
@@ -97,6 +98,7 @@ describe('URL state', () => {
     expect(settings.rule).toBe(d.rule);
     expect(settings.totalPoints).toBe(1_000); // clamped to the minimum
     expect(settings.gamma).toBe(d.gamma);
+    expect(settings.colorMode).toBe(d.colorMode);
     expect(settings.color).toBe(d.color);
     expect(settings.randomCount).toBe(12);
     expect(settings.customVertices).toEqual([]); // malformed row

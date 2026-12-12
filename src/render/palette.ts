@@ -5,13 +5,13 @@ export type PaletteId = 'solid' | 'inferno' | 'magma' | 'viridis' | 'fire' | 'oc
 export interface Palette {
   id: PaletteId;
   name: string;
-  /** Evenly spaced gradient stops from low to high density. Empty for 'solid' (uses the colour picker). */
+  /** Evenly spaced gradient stops from low to high density. Empty for 'solid' (uses the color picker). */
   stops: readonly string[];
 }
 
-// inferno / magma / viridis are sampled from matplotlib's perceptually uniform colour maps (CC0).
+// inferno / magma / viridis are sampled from matplotlib's perceptually uniform color maps (CC0).
 export const PALETTES: readonly Palette[] = [
-  { id: 'solid', name: 'Single colour', stops: [] },
+  { id: 'solid', name: 'Single color', stops: [] },
   { id: 'inferno', name: 'Inferno', stops: ['#000004', '#320a5e', '#781c6d', '#bc3754', '#ed6925', '#fbb61a', '#fcffa4'] },
   { id: 'magma', name: 'Magma', stops: ['#000004', '#2c115f', '#721f81', '#b73779', '#f1605d', '#feb078', '#fcfdbf'] },
   { id: 'viridis', name: 'Viridis', stops: ['#440154', '#414487', '#2a788e', '#22a884', '#7ad151', '#fde725'] },
@@ -35,11 +35,11 @@ export const RAMP_SIZE = 256;
 
 export function parseHexColor(hex: string): Rgb {
   const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(hex.trim());
-  if (!m) throw new Error(`Invalid colour: ${hex}`);
+  if (!m) throw new Error(`Invalid color: ${hex}`);
   return { r: parseInt(m[1]!, 16), g: parseInt(m[2]!, 16), b: parseInt(m[3]!, 16) };
 }
 
-/** Pack an opaque colour into a little-endian RGBA Uint32 (as ImageData stores it). */
+/** Pack an opaque color into a little-endian RGBA Uint32 (as ImageData stores it). */
 export function packRgb({ r, g, b }: Rgb): number {
   return ((255 << 24) | (b << 16) | (g << 8) | r) >>> 0;
 }
@@ -61,11 +61,11 @@ export function sampleGradient(stops: readonly Rgb[], t: number): Rgb {
 }
 
 /**
- * Lookup table from normalised density (0..1, quantised to RAMP_SIZE steps) to packed colour.
+ * Lookup table from normalized density (0..1, quantized to RAMP_SIZE steps) to packed color.
  *
  * - 'solid' blends linearly from the background to `color`.
  * - Gradients fade in from the background over the lowest quarter of the range, so faint
- *   regions blend into any background colour instead of showing the gradient's first stop.
+ *   regions blend into any background color instead of showing the gradient's first stop.
  */
 export function buildRamp(paletteId: PaletteId, color: string, background: string): Uint32Array {
   const bg = parseHexColor(background);

@@ -68,7 +68,7 @@
             <select id="rule">
               <option value="any">Any vertex</option>
               <option value="no-repeat">Never the same twice</option>
-              <option value="no-neighbor">Never a neighbour of the last</option>
+              <option value="no-neighbor">Never a neighbor of the last</option>
             </select>
           </div>
         </section>
@@ -91,6 +91,13 @@
               <option value="dots">Dots (classic)</option>
             </select>
           </div>
+          <div class="field" id="color-mode-field">
+            <label for="color-mode">Color mode</label>
+            <select id="color-mode">
+              <option value="palette">Palette</option>
+              <option value="vertex">Vertex</option>
+            </select>
+          </div>
           <div class="field" id="palette-field">
             <label for="palette">Palette</label>
             <select id="palette"></select>
@@ -101,7 +108,7 @@
             <input id="gamma" type="range" min="0.2" max="1.5" step="0.01" value="0.6" />
           </div>
           <div class="row colors">
-            <label>Colour <input id="color" type="color" value="#ffb347" /></label>
+            <label>Color <input id="color" type="color" value="#ffb347" /></label>
             <label>Background <input id="background" type="color" value="#0b0d12" /></label>
           </div>
           <label class="check"><input id="show-vertices" type="checkbox" checked /> Show fixed points</label>
@@ -119,13 +126,17 @@
           <summary>How does this work?</summary>
           <p>
             Start at a random point. Pick one of the fixed points at random and jump a fixed fraction of the
-            way towards it. Draw a dot. Repeat. For a triangle and a jump distance of ½, the Sierpinski triangle
+            way toward it. Draw a dot. Repeat. For a triangle and a jump distance of ½, the Sierpinski triangle
             appears out of pure randomness.
           </p>
           <p>
-            <strong>IFS fractals</strong> generalise this: instead of jumping towards a point, apply one of
+            <strong>IFS fractals</strong> generalize this: instead of jumping toward a point, apply one of
             several affine maps (scale, rotate, shear, move), each chosen with a fixed probability. The chaos
-            game is the special case of pure scaling towards each vertex. Open <em>Edit maps</em> to tweak one.
+            game is the special case of pure scaling toward each vertex. Open <em>Edit maps</em> to tweak one.
+          </p>
+          <p>
+            <strong>Color mode: Vertex</strong> colors every dot by the vertex (or map) it just jumped to. Each
+            colored region is a shrunken copy of the whole fractal, which is what makes it self-similar.
           </p>
           <p>
             <strong>Scroll</strong> to zoom, <strong>drag</strong> to pan. In <strong>Custom</strong> mode,

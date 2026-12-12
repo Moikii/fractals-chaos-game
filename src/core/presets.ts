@@ -2,7 +2,7 @@ import type { Vec2 } from './geometry';
 import type { Rng } from './rng';
 
 /**
- * Vertices of a regular n-gon centred on the origin (y axis pointing up).
+ * Vertices of a regular n-gon centered on the origin (y axis pointing up).
  * The default rotation puts the first vertex at the top.
  */
 export function regularPolygon(n: number, radius = 1, rotation = Math.PI / 2): Vec2[] {

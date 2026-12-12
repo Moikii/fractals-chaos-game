@@ -5,6 +5,7 @@ import { PALETTE_IDS } from '../render/palette';
 import {
   LIMITS,
   RENDER_STYLES,
+  COLOR_MODES,
   SHAPES,
   VERTEX_RULES,
   clamp,
@@ -15,7 +16,7 @@ import {
 
 /**
  * The visible region, independent of screen size and pixel density:
- * world coordinates of the centre plus the visible world height.
+ * world coordinates of the center plus the visible world height.
  */
 export interface ViewParams {
   cx: number;
@@ -70,6 +71,7 @@ export function encodeState(settings: Settings, view: ViewParams | null): string
     if (s.speed !== d.speed) q.set('speed', String(s.speed));
   }
   if (s.style !== d.style) q.set('style', s.style);
+  if (s.colorMode !== d.colorMode) q.set('col', s.colorMode);
   if (s.palette !== d.palette) q.set('pal', s.palette);
   if (s.gamma !== d.gamma) q.set('g', num(s.gamma, 3));
   if (s.color !== d.color) q.set('c', s.color.replace('#', ''));
@@ -144,6 +146,7 @@ export function decodeState(query: string): UrlState {
   s.animate = q.get('anim') === '1';
   s.speed = Math.round(parseNumber(q.get('speed'), LIMITS.speed.min, LIMITS.speed.max) ?? s.speed);
   s.style = parseEnum(q.get('style'), RENDER_STYLES) ?? s.style;
+  s.colorMode = parseEnum(q.get('col'), COLOR_MODES) ?? s.colorMode;
   s.palette = parseEnum(q.get('pal'), PALETTE_IDS) ?? s.palette;
   s.gamma = parseNumber(q.get('g'), LIMITS.gamma.min, LIMITS.gamma.max) ?? s.gamma;
   s.color = parseColor(q.get('c')) ?? s.color;

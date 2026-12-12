@@ -13,8 +13,8 @@ function unpack(c: number) {
   return { r: c & 255, g: (c >>> 8) & 255, b: (c >>> 16) & 255, a: c >>> 24 };
 }
 
-describe('colour helpers', () => {
-  it('parses hex colours', () => {
+describe('color helpers', () => {
+  it('parses hex colors', () => {
     expect(parseHexColor('#ff8000')).toEqual({ r: 255, g: 128, b: 0 });
     expect(parseHexColor('0a0B0c')).toEqual({ r: 10, g: 11, b: 12 });
     expect(() => parseHexColor('#fff')).toThrow();
@@ -40,16 +40,16 @@ describe('colour helpers', () => {
 });
 
 describe('palettes', () => {
-  it('all have valid colours and unique ids', () => {
+  it('all have valid colors and unique ids', () => {
     expect(new Set(PALETTES.map((p) => p.id)).size).toBe(PALETTES.length);
     for (const p of PALETTES) for (const stop of p.stops) expect(() => parseHexColor(stop)).not.toThrow();
   });
 
-  it('falls back to the single-colour palette for unknown ids', () => {
+  it('falls back to the single-color palette for unknown ids', () => {
     expect(getPalette('nope').id).toBe('solid');
   });
 
-  it('solid ramp runs from background to the chosen colour', () => {
+  it('solid ramp runs from background to the chosen color', () => {
     const ramp = buildRamp('solid', '#ff0000', '#000000');
     expect(ramp).toHaveLength(RAMP_SIZE);
     expect(unpack(ramp[0]!)).toEqual({ r: 0, g: 0, b: 0, a: 255 });

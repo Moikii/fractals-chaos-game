@@ -74,7 +74,7 @@ function ifsScene(id: IfsPresetId, palette: PaletteId, color: string, gamma = 0.
 const scenes: Scene[] = [
   chaosScene('Sierpinski triangle', 3, 0.5, 'any', 'solid', '#ffb347'),
   ifsScene('fern', 'viridis', '#8be37a'),
-  chaosScene('Pentagon, no-neighbour rule', 5, 0.618034, 'no-neighbor', 'magma', '#ff7eb6'),
+  chaosScene('Pentagon, no-neighbor rule', 5, 0.618034, 'no-neighbor', 'magma', '#ff7eb6'),
   ifsScene('dragon', 'ocean', '#7fd6ff', 2.2),
 ];
 

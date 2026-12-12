@@ -11,12 +11,12 @@ repeat. Out of pure randomness, structures like the Sierpinski triangle and the 
 ## Features
 
 - **Chaos game** on triangles, squares, pentagons, hexagons, random vertices, or **your own points** (click to place)
-- **Vertex rules** such as "never the same vertex twice" or "never a neighbour of the last one", which turn simple shapes into intricate patterns
+- **Vertex rules** such as "never the same vertex twice" or "never a neighbor of the last one", which turn simple shapes into intricate patterns
 - **IFS fractals:** Barnsley fern, Heighway dragon, Lévy C curve, Koch curve, Sierpinski carpet, fractal tree, and an **editor** for designing your own affine maps
-- **Density rendering:** pixels are coloured by log(hit count), which shows far more structure than plain dots
-- **Colour palettes:** single colour or gradients (Inferno, Magma, Viridis, Fire, Ocean, Ice, Spectral), with adjustable gamma
+- **Density rendering:** pixels are colored by log(hit count), which shows far more structure than plain dots
+- **Color palettes:** single color or gradients (Inferno, Magma, Viridis, Fire, Ocean, Ice, Spectral), with adjustable gamma
 - **Zoom & pan** (scroll / drag) with full float64 precision
-- **Shareable links:** the URL always encodes the current fractal, colours and view, e.g. [this dragon](https://moikii.github.io/fractals-chaos-game/?s=ifs&ifs=dragon&c=7fd6ff)
+- **Shareable links:** the URL always encodes the current fractal, colors and view, e.g. [this dragon](https://moikii.github.io/fractals-chaos-game/?s=ifs&ifs=dragon&c=7fd6ff)
 - **Smooth at 100 million points:** iteration and rendering run in a Web Worker on an `OffscreenCanvas`, so the UI never blocks
 - Animated or instant drawing, PNG export
 

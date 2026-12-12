@@ -2,7 +2,7 @@ import type { PointSystem } from '../core/system';
 import type { View } from './view';
 
 /**
- * `dots`:    every pixel that was hit at least once gets the full colour (the classic look).
+ * `dots`:    every pixel that was hit at least once gets the full color (the classic look).
  * `density`: brightness grows with log(hits), revealing the attractor's structure.
  */
 export type RenderStyle = 'dots' | 'density';
@@ -57,13 +57,13 @@ export function accumulate(system: PointSystem, view: View, buffer: DensityBuffe
 
 export interface ToneMap {
   style: RenderStyle;
-  /** Packed colour for pixels without hits. */
+  /** Packed color for pixels without hits. */
   background: number;
-  /** Packed colour for every hit pixel in 'dots' style. */
+  /** Packed color for every hit pixel in 'dots' style. */
   dot: number;
-  /** Density → packed colour lookup table (see palette.ts), used in 'density' style. */
+  /** Density → packed color lookup table (see palette.ts), used in 'density' style. */
   ramp: Uint32Array;
-  /** Exponent applied to the normalised log density; < 1 brightens faint areas. */
+  /** Exponent applied to the normalized log density; < 1 brightens faint areas. */
   gamma: number;
 }
 

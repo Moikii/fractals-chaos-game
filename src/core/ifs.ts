@@ -24,9 +24,10 @@ export interface IfsConfig {
 export class Ifs implements PointSystem {
   x = 0;
   y = 0;
+  index = -1;
 
   private readonly maps: readonly AffineMap[];
-  /** Cumulative, normalised probabilities; the last entry is exactly 1. */
+  /** Cumulative, normalized probabilities; the last entry is exactly 1. */
   private readonly cumulative: Float64Array;
   private readonly rng: Rng;
 
@@ -57,7 +58,8 @@ export class Ifs implements PointSystem {
   }
 
   step(): void {
-    const m = this.maps[this.mapIndexFor(this.rng())]!;
+    this.index = this.mapIndexFor(this.rng());
+    const m = this.maps[this.index]!;
     const x = this.x;
     const y = this.y;
     this.x = m.a * x + m.b * y + m.e;

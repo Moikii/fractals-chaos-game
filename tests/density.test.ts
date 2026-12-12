@@ -4,8 +4,8 @@ import { DensityBuffer, accumulate, renderToImage, type ToneMap } from '../src/r
 import { buildRamp, packRgb } from '../src/render/palette';
 import { View } from '../src/render/view';
 
-/** A PointSystem that replays a fixed list of points. */
-function replay(points: [number, number][]): PointSystem {
+/** A PointSystem that replays a fixed list of points, each as [x, y, index?] (index defaults to 0). */
+function replay(points: [number, number, number?][]): PointSystem {
   let i = -1;
   return {
     get x() {
@@ -13,6 +13,9 @@ function replay(points: [number, number][]): PointSystem {
     },
     get y() {
       return points[i]![1];
+    },
+    get index() {
+      return points[i]![2] ?? 0;
     },
     step() {
       i++;
@@ -71,13 +74,13 @@ describe('renderToImage', () => {
     return buf;
   }
 
-  it('dots style: any hit is full colour', () => {
+  it('dots style: any hit is full color', () => {
     const img = fakeImage(3, 1);
     renderToImage(bufferWith([0, 1, 50]), img, tone('dots'));
     expect(Array.from(img.data)).toEqual([0, 0, 0, 255, 255, 255, 255, 255, 255, 255, 255, 255]);
   });
 
-  it('density style: brightness increases with hit count, max is full colour', () => {
+  it('density style: brightness increases with hit count, max is full color', () => {
     const img = fakeImage(4, 1);
     renderToImage(bufferWith([0, 1, 10, 100]), img, tone('density'));
     const red = [0, 1, 2, 3].map((i) => img.data[i * 4]!);

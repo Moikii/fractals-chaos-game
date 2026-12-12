@@ -4,6 +4,7 @@ import { Ifs, type AffineMap } from '../core/ifs';
 import { mulberry32 } from '../core/rng';
 import type { PointSystem } from '../core/system';
 import { DensityBuffer, accumulate, renderToImage, type RenderStyle, type ToneMap } from './density';
+import { type ColorMode } from './color-mode';
 import { buildRamp, packRgb, parseHexColor, type PaletteId } from './palette';
 import { View } from './view';
 
@@ -23,6 +24,7 @@ export interface ViewSpec {
 
 export interface StyleSpec {
   style: RenderStyle;
+  colorMode: ColorMode;
   palette: PaletteId;
   color: string;
   background: string;

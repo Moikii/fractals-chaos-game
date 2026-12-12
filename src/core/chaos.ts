@@ -64,8 +64,8 @@ export class ChaosGame implements PointSystem {
     }
   }
 
-  /** Index of the vertex chosen in the last step, or -1 before the first step. */
-  get lastVertex(): number {
+  /** Index of the vertex chosen in the last step, or -1 before the first step.*/
+  get index(): number {
     return this.last;
   }
 

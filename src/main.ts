@@ -7,6 +7,7 @@ import { randomVertices, regularPolygon } from './core/presets';
 import { mulberry32, randomSeed } from './core/rng';
 import { createRenderClient } from './render/client';
 import type { RenderStyle } from './render/density';
+import type { ColorMode } from './render/color-mode';
 import { PALETTES, paletteCss, type PaletteId } from './render/palette';
 import type { Progress, StyleSpec, SystemSpec } from './render/engine';
 import { View } from './render/view';
@@ -71,6 +72,8 @@ const ui = {
   speed: el<HTMLInputElement>('speed'),
   speedValue: el<HTMLOutputElement>('speed-value'),
   style: el<HTMLSelectElement>('style'),
+  colorModeField: el<HTMLElement>('color-mode-field'),
+  colorMode: el<HTMLSelectElement>('color-mode'),
   paletteField: el<HTMLElement>('palette-field'),
   palette: el<HTMLSelectElement>('palette'),
   palettePreview: el<HTMLElement>('palette-preview'),
@@ -103,6 +106,7 @@ const ifsEditor = new IfsEditor(ui.ifsEditor, {
 function styleSpec(): StyleSpec {
   return {
     style: settings.style,
+    colorMode: settings.colorMode,
     palette: settings.palette,
     color: settings.color,
     background: settings.background,
@@ -260,6 +264,7 @@ function syncForm(): void {
   ui.animate.checked = settings.animate;
   ui.speed.value = String(settings.speed);
   ui.style.value = settings.style;
+  ui.colorMode.value = settings.colorMode;
   ui.palette.value = settings.palette;
   ui.gamma.value = String(settings.gamma);
   ui.gammaValue.textContent = settings.gamma.toFixed(2);
@@ -431,6 +436,11 @@ ui.style.addEventListener('change', () => {
   restyle();
 });
 
+ui.colorMode.addEventListener('change', () => {
+  settings.colorMode = ui.colorMode.value as ColorMode;
+  restyle();
+});
+
 ui.palette.addEventListener('change', () => {
   settings.palette = ui.palette.value as PaletteId;
   restyle();
@@ -497,7 +507,7 @@ stage.addEventListener(
   (e) => {
     e.preventDefault();
     const { sx, sy } = toCanvasPixels(e);
-    // deltaMode 1 = lines (some mice / Firefox); normalise to roughly pixels.
+    // deltaMode 1 = lines (some mice / Firefox); normalize to roughly pixels.
     const delta = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
     view.zoomAt(sx, sy, Math.exp(-delta * 0.0015));
     viewCustomized = true;
@@ -585,21 +595,21 @@ async function savePng(): Promise<void> {
 
 // ---------------------------------------------------------------- sizing & start
 
-let initialised = false;
+let initialized = false;
 
 function resize(): void {
   const dpr = window.devicePixelRatio || 1;
   const width = Math.max(1, Math.round(stage.clientWidth * dpr));
   const height = Math.max(1, Math.round(stage.clientHeight * dpr));
-  if (initialised && width === overlay.width && height === overlay.height) return;
+  if (initialized && width === overlay.width && height === overlay.height) return;
 
   // The fractal canvas itself is sized by the renderer (it may live in a worker).
   overlay.width = width;
   overlay.height = height;
   view.resize(width, height);
 
-  if (!initialised) {
-    initialised = true;
+  if (!initialized) {
+    initialized = true;
     if (pendingView) {
       view.cx = pendingView.cx;
       view.cy = pendingView.cy;
